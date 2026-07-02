@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard · Buffet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --purple: rgb(37, 99, 235);
+    --purple-light: rgb(147, 197, 253);
+    --violet: #3b82f6;
+    --pink: #ec4899;
+    --teal: #2dd4bf;
+    --amber: #f59e0b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #60a5fa;
+    --bg: hsl(222 47% 6%);
+    --card: hsl(222 44% 10%);
+    --card-2: hsl(222 40% 14%);
+    --border: hsl(222 34% 20%);
+    --fg: #ffffff;
+    --muted-fg: hsl(215 20% 65%);
+    --muted-fg-60: rgba(148,163,184,0.6);
+  }
+
+  body { background-color: var(--bg); color: var(--fg); font-family: 'Inter', sans-serif; min-height: 100vh; }
+  .layout { display: flex; min-height: 100vh; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar { width: 240px; flex-shrink: 0; background: var(--card); border-right: 1px solid var(--border); padding: 24px 16px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; }
+  .brand .logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #60a5fa, var(--purple)); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .brand b { font-size: 16px; font-weight: 700; }
+  .brand span { display:block; font-size: 11px; color: var(--muted-fg); font-weight: 500; }
+  .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--muted-fg); font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none; transition: background .15s, color .15s; border: none; background: transparent; width: 100%; text-align: left; font-family: inherit; }
+  .nav-item:hover { background: var(--card-2); color: var(--fg); }
+  .nav-item.active { background: rgba(37,99,235,.18); color: var(--purple-light); }
+  .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .nav-spacer { flex: 1; }
+  .nav-tag { font-size: 10px; background: rgba(37,99,235,.2); color: var(--purple-light); padding: 2px 7px; border-radius: 999px; margin-left: auto; font-weight: 600; }
+
+  /* ---------- Main ---------- */
+  .main { flex: 1; padding: 28px 32px; min-width: 0; }
+  .tab[hidden] { display: none; }
+
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+  .topbar h1 { font-size: 24px; font-weight: 700; }
+  .topbar p { font-size: 13px; color: var(--muted-fg); margin-top: 2px; }
+  .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .banner { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--purple-light); background: rgba(37,99,235,.1); border: 1px solid rgba(37,99,235,.25); padding: 10px 14px; border-radius: 12px; margin-bottom: 22px; }
+
+  select, .btn, input, textarea { background: var(--card); border: 1px solid var(--border); color: var(--fg); font-family: inherit; font-size: 13px; font-weight: 500; padding: 9px 14px; border-radius: 10px; outline: none; }
+  select, .btn { cursor: pointer; }
+  select:hover, .btn:hover { border-color: var(--purple); }
+  input:focus, select:focus, textarea:focus { border-color: var(--purple); }
+  .btn-primary { background: linear-gradient(135deg, #1d4ed8, var(--purple)); border: none; color: #fff; font-weight: 600; }
+  .btn-primary:hover { opacity: .92; }
+
+  /* ---------- KPI cards ---------- */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+  .kpi .icon { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; }
+  .kpi .icon svg { width: 20px; height: 20px; }
+  .kpi-label { font-size: 13px; color: var(--muted-fg); margin-top: 16px; font-weight: 500; }
+  .kpi-value { font-size: 26px; font-weight: 800; margin-top: 4px; letter-spacing: -.5px; }
+  .kpi-sub { font-size: 12px; font-weight: 500; margin-top: 8px; color: var(--muted-fg); }
+  .i-purple { background: rgba(37,99,235,.18); color: var(--purple-light); }
+  .i-teal   { background: rgba(45,212,191,.15); color: var(--teal); }
+  .i-amber  { background: rgba(245,158,11,.15); color: var(--amber); }
+  .i-pink   { background: rgba(236,72,153,.15); color: var(--pink); }
+
+  /* ---------- Chart grid ---------- */
+  .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .card h3 { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .card .sub { font-size: 12px; color: var(--muted-fg); margin-bottom: 16px; }
+  .chart-box { position: relative; width: 100%; }
+  .h-260 { height: 260px; }
+  .h-220 { height: 220px; }
+  .empty { color: var(--muted-fg); font-size: 13px; text-align: center; padding: 30px 10px; }
+
+  .rank-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .rank-row + .rank-row { border-top: 1px solid var(--border); }
+  .rank-num { width: 22px; font-weight: 700; color: var(--muted-fg); font-size: 14px; }
+  .rank-bar-wrap { flex: 1; }
+  .rank-bar-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; gap: 10px; }
+  .rank-bar-track { height: 6px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+  .rank-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), var(--purple)); }
+
+  /* ---------- Editable sheet ---------- */
+  .sheet-wrap { overflow-x: auto; }
+  table.sheet { width: 100%; border-collapse: separate; border-spacing: 0; }
+  table.sheet th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted-fg); font-weight: 600; padding: 6px 8px; }
+  table.sheet td { padding: 5px 6px; vertical-align: middle; }
+  table.sheet input, table.sheet select { width: 100%; padding: 8px 10px; font-size: 13px; font-weight: 500; }
+  table.sheet input.num { max-width: 120px; }
+  table.sheet .cell-valor { font-weight: 700; white-space: nowrap; color: var(--purple-light); }
+  .row-del { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3); color: var(--red); width: 34px; height: 36px; border-radius: 9px; cursor: pointer; font-size: 15px; }
+  .row-del:hover { background: rgba(239,68,68,.25); }
+
+  .foot { text-align:center; color: var(--muted-fg-60); font-size: 12px; padding: 24px 0 8px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--card-2); border: 1px solid var(--border); color: var(--fg); padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 500; opacity: 0; transition: .25s; z-index: 60; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) { .sidebar { display: none; } .main { padding: 18px; } .kpi-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">🎉</div>
+      <div><b>Buffet Dashboard</b><span>Gestão de eventos</span></div>
+    </div>
+    <button class="nav-item active" data-tab="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+      Visão Geral
+    </button>
+    <button class="nav-item" data-tab="clientes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Clientes <span class="nav-tag">editável</span>
+    </button>
+    <button class="nav-item" data-tab="servicos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3h18v4H3zM3 10h18v4H3zM3 17h18v4H3z"/></svg>
+      Serviços <span class="nav-tag">editável</span>
+    </button>
+    <div class="nav-spacer"></div>
+    <p style="font-size:11px;color:var(--muted-fg-60);padding:8px 12px;line-height:1.5">Edite <b>Clientes</b> e <b>Serviços</b>. A Visão Geral se atualiza sozinha.</p>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+
+    <!-- ---------- VISÃO GERAL ---------- -->
+    <section id="tab-overview" class="tab">
+      <div class="topbar">
+        <div><h1>Visão Geral</h1><p>Resumo do desempenho do seu buffet</p></div>
+        <div class="actions">
+          <button class="btn" id="btnExport" title="Baixar um backup dos dados (.json)">⬇ Exportar</button>
+          <button class="btn" id="btnImport" title="Carregar dados de um arquivo .json">⬆ Importar</button>
+          <button class="btn" id="btnReset" title="Restaurar dados de exemplo">↺ Restaurar exemplo</button>
+          <input type="file" id="fileImport" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="banner">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        Estes números são <b>calculados automaticamente</b> a partir das abas Clientes e Serviços. Para mudar algo, edite lá.
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Faturamento mensal</h3><p class="sub">Receita contratada por mês (R$)</p>
+          <div class="chart-box h-260"><canvas id="chartFaturamento"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Tipos de evento</h3><p class="sub">Distribuição da agenda</p>
+          <div class="chart-box h-260"><canvas id="chartTipos"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>Ocupação por dia</h3><p class="sub">Eventos por dia da semana</p>
+          <div class="chart-box h-220"><canvas id="chartDias"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Formas de pagamento</h3><p class="sub">Receita por forma</p>
+          <div class="chart-box h-220"><canvas id="chartPagamento"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Serviços mais vendidos</h3><p class="sub">Por receita gerada</p>
+          <div id="ranking" style="margin-top:4px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- CLIENTES ---------- -->
+    <section id="tab-clientes" class="tab" hidden>
+      <div class="topbar">
+        <div><h1>Clientes & Eventos</h1><p>Cadastre cada evento — o valor é calculado pelo serviço × convidados</p></div>
+        <div class="actions"><button class="btn btn-primary" id="btnAddCliente">+ Adicionar cliente</button></div>
+      </div>
+      <div class="card">
+        <div class="sheet-wrap">
+          <table class="sheet">
+            <thead><tr>
+              <th style="min-width:150px">Cliente</th><th>Ocasião</th><th style="min-width:150px">Serviço</th>
+              <th>Convidados</th><th>Data</th><th>Pagamento</th><th>Status</th><th>Valor</th><th></th>
+            </tr></thead>
+            <tbody id="clientesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- SERVIÇOS ---------- -->
+    <section id="tab-servicos" class="tab" hidden>
+      <div class="topbar">
+        <div><h1>Serviços & Pacotes</h1><p>Defina seus pacotes e preços. Alterar aqui recalcula todo o faturamento</p></div>
+        <div class="actions"><button class="btn btn-primary" id="btnAddServico">+ Adicionar serviço</button></div>
+      </div>
+      <div class="card">
+        <div class="sheet-wrap">
+          <table class="sheet">
+            <thead><tr>
+              <th style="min-width:220px">Serviço / Pacote</th><th>Cobrança</th><th>Preço (R$)</th><th>Usado em</th><th></th>
+            </tr></thead>
+            <tbody id="servicosBody"></tbody>
+          </table>
+        </div>
+        <p style="font-size:12px;color:var(--muted-fg);margin-top:14px">
+          <b>Por pessoa</b>: valor do evento = preço × nº de convidados. &nbsp;·&nbsp; <b>Valor fixo</b>: preço único por evento.
+        </p>
+      </div>
+    </section>
+
+    <p class="foot">Buffet Dashboard · dados salvos neste navegador</p>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ================= DADOS PADRÃO ================= */
+  const DEFAULTS = {
+    servicos: [
+      { id:'s1', nome:'Completo (buffet + decoração)', cobranca:'Por pessoa', preco:180 },
+      { id:'s2', nome:'Buffet + bebidas',              cobranca:'Por pessoa', preco:140 },
+      { id:'s3', nome:'Só buffet',                     cobranca:'Por pessoa', preco:110 },
+      { id:'s4', nome:'Kids / infantil',              cobranca:'Por pessoa', preco:90  },
+      { id:'s5', nome:'Coffee break corporativo',      cobranca:'Valor fixo', preco:9000 },
+    ],
+    clientes: [
+      { id:'c1',  nome:'Marina & Rafael',      tipo:'Casamento',   servicoId:'s1', conv:180, data:'18/01/2026', pagamento:'Pix',              status:'Confirmado' },
+      { id:'c2',  nome:'Tech Solutions',       tipo:'Corporativo', servicoId:'s5', conv:120, data:'22/02/2026', pagamento:'Boleto/Parcelado', status:'Confirmado' },
+      { id:'c3',  nome:'Aniv. Dona Cleide',    tipo:'Aniversário', servicoId:'s3', conv:80,  data:'14/03/2026', pagamento:'Cartão',           status:'Confirmado' },
+      { id:'c4',  nome:'Casamento Bianca',     tipo:'Casamento',   servicoId:'s1', conv:150, data:'11/04/2026', pagamento:'Pix',              status:'Confirmado' },
+      { id:'c5',  nome:'Formatura Medicina',   tipo:'Formatura',   servicoId:'s2', conv:220, data:'23/05/2026', pagamento:'Cartão',           status:'Confirmado' },
+      { id:'c6',  nome:'15 anos Helena',       tipo:'15 anos',     servicoId:'s1', conv:150, data:'13/06/2026', pagamento:'Pix',              status:'Sinal pago' },
+      { id:'c7',  nome:'Família Souza',        tipo:'Aniversário', servicoId:'s4', conv:60,  data:'05/07/2026', pagamento:'Dinheiro',         status:'Confirmado' },
+      { id:'c8',  nome:'Batizado Théo',        tipo:'Batizado',    servicoId:'s3', conv:70,  data:'19/07/2026', pagamento:'Pix',              status:'Sinal pago' },
+      { id:'c9',  nome:'Escola Aprender',      tipo:'Formatura',   servicoId:'s2', conv:200, data:'08/08/2026', pagamento:'Boleto/Parcelado', status:'Negociação' },
+      { id:'c10', nome:'Casamento Léo & Ana',  tipo:'Casamento',   servicoId:'s1', conv:200, data:'12/09/2026', pagamento:'Pix',              status:'Negociação' },
+      { id:'c11', nome:'Confraternização XPTO',tipo:'Corporativo', servicoId:'s5', conv:140, data:'10/10/2026', pagamento:'Boleto/Parcelado', status:'Confirmado' },
+      { id:'c12', nome:'Aniv. 50 do João',     tipo:'Aniversário', servicoId:'s3', conv:90,  data:'21/11/2026', pagamento:'Cartão',           status:'Confirmado' },
+    ],
+  };
+
+  const TIPOS   = ['Casamento','Aniversário','Corporativo','15 anos','Formatura','Batizado','Chá de bebê','Outro'];
+  const PAGTOS  = ['Pix','Cartão','Boleto/Parcelado','Dinheiro'];
+  const STATUS  = ['Confirmado','Sinal pago','Negociação'];
+  const COBRAN  = ['Por pessoa','Valor fixo'];
+  const MESES   = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+  const KEY = 'buffet-dashboard-v2';
+  let state;
+  try { state = JSON.parse(localStorage.getItem(KEY)) || structuredClone(DEFAULTS); }
+  catch (e) { state = structuredClone(DEFAULTS); }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  const uid  = () => Math.random().toString(36).slice(2, 9);
+
+  /* ================= HELPERS ================= */
+  const brl = v => 'R$ ' + Math.round(Number(v)||0).toLocaleString('pt-BR');
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const palette = ['#2563eb','#ec4899','#2dd4bf','#f59e0b','#3b82f6','#22c55e','#a855f7','#f97316'];
+  const gridColor = 'rgba(255,255,255,.06)';
+  const tickColor = 'hsl(215 20% 65%)';
+  Chart.defaults.font.family = "'Inter', sans-serif";
+  Chart.defaults.color = tickColor;
+
+  const ICONS = {
+    money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+    calendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+    wallet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"/><path d="M4 6v12c0 1.1.9 2 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>',
+    users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>',
+  };
+  function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1600); }
+
+  const servico   = id => state.servicos.find(s => s.id === id);
+  const valorDe   = c => { const s = servico(c.servicoId); if (!s) return 0; const p = Number(s.preco)||0; return s.cobranca === 'Valor fixo' ? p : p * (Number(c.conv)||0); };
+  const contratados = () => state.clientes.filter(c => c.status !== 'Negociação');
+  const parseData = d => { const p = String(d||'').split('/'); if (p.length < 3) return null; const dt = new Date(+p[2], +p[1]-1, +p[0]); return isNaN(dt.getTime()) ? null : dt; };
+
+  /* ================= OPÇÕES (selects) ================= */
+  const opts = (arr, sel) => arr.map(o => `<option value="${esc(o)}"${o===sel?' selected':''}>${esc(o)}</option>`).join('');
+  const servicoOpts = sel => state.servicos.map(s => `<option value="${s.id}"${s.id===sel?' selected':''}>${esc(s.nome)}</option>`).join('');
+
+  /* ================= RENDER · VISÃO GERAL ================= */
+  const charts = {};
+  function makeChart(id, config) { const ex = Chart.getChart(id); if (ex) ex.destroy(); charts[id] = new Chart(document.getElementById(id), config); }
+
+  function renderOverview() {
+    const cs = state.clientes, con = contratados();
+    const nConf = cs.filter(c => c.status === 'Confirmado').length;
+    const nNeg  = cs.filter(c => c.status === 'Negociação').length;
+    const fatTotal = con.reduce((a,c) => a + valorDe(c), 0);
+    const totConv  = con.reduce((a,c) => a + (Number(c.conv)||0), 0);
+    const ticket   = con.length ? fatTotal / con.length : 0;
+    const mediaConv= con.length ? Math.round(totConv / con.length) : 0;
+
+    const kpis = [
+      { icon:'money',    tint:'i-purple', label:'Faturamento contratado', value:brl(fatTotal),  sub:`de ${con.length} evento(s) fechado(s)` },
+      { icon:'calendar', tint:'i-teal',   label:'Eventos na agenda',      value:String(cs.length), sub:`${nConf} confirmados · ${nNeg} em negociação` },
+      { icon:'wallet',   tint:'i-amber',  label:'Ticket médio',           value:brl(ticket),    sub:'por evento fechado' },
+      { icon:'users',    tint:'i-pink',   label:'Convidados atendidos',   value:totConv.toLocaleString('pt-BR'), sub:`média de ${mediaConv}/evento` },
+    ];
+    document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+      <div class="card kpi">
+        <div class="icon ${k.tint}">${ICONS[k.icon]}</div>
+        <div class="kpi-label">${k.label}</div>
+        <div class="kpi-value">${k.value}</div>
+        <div class="kpi-sub">${k.sub}</div>
+      </div>`).join('');
+
+    // Faturamento mensal (contratados)
+    const porMes = Array(12).fill(0);
+    con.forEach(c => { const d = parseData(c.data); if (d) porMes[d.getMonth()] += valorDe(c); });
+    makeChart('chartFaturamento', {
+      type:'bar',
+      data: { labels: MESES, datasets: [{ label:'Faturamento', data: porMes, backgroundColor:'rgba(37,99,235,.8)', borderRadius:6, maxBarThickness:26 }] },
+      options: { maintainAspectRatio:false, responsive:true,
+        plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: c => brl(c.parsed.y) } } },
+        scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:gridColor }, ticks:{ callback:v => 'R$ '+(v/1000)+'k' } } } }
+    });
+
+    // Tipos de evento (agenda completa) — doughnut
+    const tipoMap = {};
+    cs.forEach(c => { tipoMap[c.tipo] = (tipoMap[c.tipo]||0) + 1; });
+    drawDoughnut('chartTipos', Object.keys(tipoMap), Object.values(tipoMap), palette, false);
+
+    // Ocupação por dia da semana (agenda)
+    const ordem = [1,2,3,4,5,6,0], rot = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+    const diaCount = {0:0,1:0,2:0,3:0,4:0,5:0,6:0};
+    cs.forEach(c => { const d = parseData(c.data); if (d) diaCount[d.getDay()]++; });
+    makeChart('chartDias', {
+      type:'bar',
+      data:{ labels: rot, datasets:[{ data: ordem.map(i => diaCount[i]), backgroundColor:'rgba(236,72,153,.75)', borderRadius:6 }] },
+      options:{ maintainAspectRatio:false, responsive:true, plugins:{ legend:{ display:false } },
+        scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:gridColor }, ticks:{ precision:0 } } } }
+    });
+
+    // Formas de pagamento (receita contratada)
+    const pagMap = {};
+    con.forEach(c => { pagMap[c.pagamento] = (pagMap[c.pagamento]||0) + valorDe(c); });
+    drawDoughnut('chartPagamento', Object.keys(pagMap), Object.values(pagMap), ['#2563eb','#3b82f6','#f59e0b','#22c55e','#ec4899'], true, 'pie');
+
+    // Serviços mais vendidos (receita contratada por serviço)
+    const svcMap = {};
+    con.forEach(c => { const s = servico(c.servicoId); const nome = s ? s.nome : '—'; svcMap[nome] = (svcMap[nome]||0) + valorDe(c); });
+    const rank = Object.entries(svcMap).sort((a,b) => b[1]-a[1]);
+    const max = Math.max(1, ...rank.map(r => r[1]));
+    document.getElementById('ranking').innerHTML = rank.length ? rank.map(([nome, v], i) => `
+      <div class="rank-row">
+        <div class="rank-num">${i+1}</div>
+        <div class="rank-bar-wrap">
+          <div class="rank-bar-top"><span>${esc(nome)}</span><b>${brl(v)}</b></div>
+          <div class="rank-bar-track"><div class="rank-bar-fill" style="width:${v/max*100}%"></div></div>
+        </div>
+      </div>`).join('') : '<p class="empty">Sem eventos fechados ainda.</p>';
+  }
+
+  function drawDoughnut(id, labels, data, colors, moneyTip, type='doughnut') {
+    const total = data.reduce((a,b)=>a+b, 0);
+    makeChart(id, {
+      type,
+      data:{ labels, datasets:[{ data, backgroundColor: colors, borderColor:'hsl(222 44% 10%)', borderWidth:3 }] },
+      options:{ maintainAspectRatio:false, responsive:true, cutout: type==='doughnut' ? '62%' : 0,
+        plugins:{ legend:{ position: type==='pie' ? 'bottom':'right', labels:{ boxWidth:10, boxHeight:10, usePointStyle:true, padding:type==='pie'?12:14 } },
+          tooltip:{ callbacks:{ label: c => { const pct = total ? Math.round(c.parsed/total*100) : 0; return c.label + ': ' + (moneyTip ? brl(c.parsed) : c.parsed) + ' (' + pct + '%)'; } } } } }
+    });
+  }
+
+  /* ================= RENDER · CLIENTES (editável) ================= */
+  function renderClientes() {
+    document.getElementById('clientesBody').innerHTML = state.clientes.map((c, i) => `
+      <tr>
+        <td><input data-i="${i}" data-k="nome" value="${esc(c.nome)}" placeholder="Nome do cliente"></td>
+        <td><select data-i="${i}" data-k="tipo">${opts(TIPOS, c.tipo)}</select></td>
+        <td><select data-i="${i}" data-k="servicoId">${servicoOpts(c.servicoId)}</select></td>
+        <td><input class="num" type="number" min="0" data-i="${i}" data-k="conv" value="${esc(c.conv)}"></td>
+        <td><input class="num" data-i="${i}" data-k="data" value="${esc(c.data)}" placeholder="dd/mm/aaaa"></td>
+        <td><select data-i="${i}" data-k="pagamento">${opts(PAGTOS, c.pagamento)}</select></td>
+        <td><select data-i="${i}" data-k="status">${opts(STATUS, c.status)}</select></td>
+        <td class="cell-valor" data-valor="${i}">${brl(valorDe(c))}</td>
+        <td><button class="row-del" data-del-cliente="${i}" title="Remover">✕</button></td>
+      </tr>`).join('') || `<tr><td colspan="9" class="empty">Nenhum cliente. Clique em “+ Adicionar cliente”.</td></tr>`;
+  }
+
+  /* ================= RENDER · SERVIÇOS (editável) ================= */
+  function usoDoServico(id) { return state.clientes.filter(c => c.servicoId === id).length; }
+  function renderServicos() {
+    document.getElementById('servicosBody').innerHTML = state.servicos.map((s, i) => `
+      <tr>
+        <td><input data-i="${i}" data-k="nome" value="${esc(s.nome)}" placeholder="Nome do serviço"></td>
+        <td><select data-i="${i}" data-k="cobranca">${opts(COBRAN, s.cobranca)}</select></td>
+        <td><input class="num" type="number" min="0" data-i="${i}" data-k="preco" value="${esc(s.preco)}"></td>
+        <td style="color:var(--muted-fg);font-size:13px">${usoDoServico(s.id)} evento(s)</td>
+        <td><button class="row-del" data-del-servico="${i}" title="Remover">✕</button></td>
+      </tr>`).join('') || `<tr><td colspan="5" class="empty">Nenhum serviço. Clique em “+ Adicionar serviço”.</td></tr>`;
+  }
+
+  /* ================= EDIÇÃO INLINE ================= */
+  function bindSheet(bodyId, coll, onFieldChange) {
+    const body = document.getElementById(bodyId);
+    const handler = e => {
+      const el = e.target; if (el.dataset.i == null) return;
+      const i = +el.dataset.i, k = el.dataset.k;
+      state[coll][i][k] = el.type === 'number' ? (el.value === '' ? 0 : Number(el.value)) : el.value;
+      save();
+      if (onFieldChange) onFieldChange(i, k, el);
+    };
+    body.addEventListener('input', handler);
+    body.addEventListener('change', handler);
+  }
+
+  // Clientes: ao mudar convidados/serviço/status, atualiza o valor da linha na hora
+  bindSheet('clientesBody', 'clientes', (i) => {
+    const cell = document.querySelector(`[data-valor="${i}"]`);
+    if (cell) cell.textContent = brl(valorDe(state.clientes[i]));
+  });
+  // Serviços: mudar preço/cobrança não precisa refletir na própria aba além do que já está
+  bindSheet('servicosBody', 'servicos');
+
+  /* deletar / adicionar */
+  document.getElementById('clientesBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-del-cliente]'); if (!b) return;
+    state.clientes.splice(+b.dataset.delCliente, 1); save(); renderClientes(); toast('Cliente removido');
+  });
+  document.getElementById('servicosBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-del-servico]'); if (!b) return;
+    state.servicos.splice(+b.dataset.delServico, 1); save(); renderServicos(); toast('Serviço removido');
+  });
+  document.getElementById('btnAddCliente').addEventListener('click', () => {
+    const s = state.servicos[0];
+    state.clientes.push({ id:uid(), nome:'', tipo:'Aniversário', servicoId: s ? s.id : '', conv:50, data:'', pagamento:'Pix', status:'Negociação' });
+    save(); renderClientes();
+    const rows = document.querySelectorAll('#clientesBody input[data-k="nome"]');
+    if (rows.length) rows[rows.length-1].focus();
+  });
+  document.getElementById('btnAddServico').addEventListener('click', () => {
+    state.servicos.push({ id:uid(), nome:'', cobranca:'Por pessoa', preco:100 });
+    save(); renderServicos();
+    const rows = document.querySelectorAll('#servicosBody input[data-k="nome"]');
+    if (rows.length) rows[rows.length-1].focus();
+  });
+
+  /* exportar / importar */
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const hoje = new Date().toISOString().slice(0,10);
+    a.href = url; a.download = `buffet-backup-${hoje}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    toast('Backup exportado');
+  });
+  document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileImport').click());
+  document.getElementById('fileImport').addEventListener('change', e => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!Array.isArray(data.clientes) || !Array.isArray(data.servicos)) throw new Error('estrutura');
+        if (!confirm('Importar este arquivo? Os dados atuais serão substituídos.')) return;
+        state = { servicos: data.servicos, clientes: data.clientes };
+        save(); renderClientes(); renderServicos(); renderOverview(); toast('Dados importados');
+      } catch (err) {
+        alert('Arquivo inválido. Selecione um backup .json exportado por este painel.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = ''; // permite reimportar o mesmo arquivo
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    if (confirm('Restaurar os dados de exemplo? Suas alterações serão apagadas.')) {
+      state = structuredClone(DEFAULTS); save(); renderClientes(); renderServicos(); renderOverview(); toast('Dados restaurados');
+    }
+  });
+
+  /* ================= ABAS ================= */
+  function showTab(name) {
+    ['overview','clientes','servicos'].forEach(t => document.getElementById('tab-'+t).hidden = (t !== name));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === name));
+    if (name === 'overview') renderOverview();
+    if (name === 'clientes') renderClientes();
+    if (name === 'servicos') renderServicos();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('.nav-item[data-tab]').forEach(n => n.addEventListener('click', () => showTab(n.dataset.tab)));
+
+  /* ================= INÍCIO ================= */
+  renderClientes();
+  renderServicos();
+  renderOverview();
+</script>
+</body>
+</html>
